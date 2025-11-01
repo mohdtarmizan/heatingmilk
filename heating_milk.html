@@ -1,0 +1,768 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Virtual Heat Exchanger Lab</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Chart.js for graphing the temperature profile -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        primary: '#3b82f6', // blue-500
+                        secondary: '#10b981', // emerald-500
+                        // Changed background to a soft light yellow color
+                        background: '#fffbe6', 
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@100..900&display=swap');
+        .card {
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -2px rgba(0, 0, 0, 0.06);
+            transition: all 0.3s ease;
+        }
+        input[type="number"]::-webkit-inner-spin-button, 
+        input[type="number"]::-webkit-outer-spin-button { 
+            -webkit-appearance: none; 
+            margin: 0; 
+        }
+    </style>
+</head>
+<body class="bg-background min-h-screen p-4 sm:p-8 font-sans">
+
+    <div class="max-w-6xl mx-auto">
+        <!-- Header -->
+        <header class="text-center mb-8">
+            <h1 class="text-3xl sm:text-4xl font-extrabold text-gray-800">Tubular Heat Exchanger Simulation</h1>
+            <p class="text-gray-600 mt-2">Simulation of real-time temperature profiles along the pipe length.</p>
+        </header>
+
+        <!-- Main Grid Layout: Now split into two equal columns on large screens (lg:grid-cols-2) -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+            
+            <!-- LEFT COLUMN: Controls & Journal -->
+            <div class="lg:col-span-1">
+                <!-- 1. Experiment Controls -->
+                <div class="card bg-white p-6 rounded-xl sticky top-8">
+                    <h2 class="text-xl font-semibold text-gray-700 mb-4">1. Experiment Controls</h2>
+                    
+                    <!-- Flow Diagram -->
+                    <div class="mb-4 bg-gray-50 p-3 rounded-lg border border-gray-200">
+                        <p class="text-sm font-semibold text-gray-700 mb-2">Selected Flow Diagram:</p>
+                        <div id="flowDiagrams" class="relative h-20">
+                            <!-- Parallel Flow SVG -->
+                            <svg id="parallelDiagram" class="absolute inset-0 w-full h-full" viewBox="0 0 300 100" style="display: none;">
+                                <!-- Tube Body (Gray) -->
+                                <rect x="20" y="40" width="260" height="20" rx="5" fill="#e5e7eb"/>
+                                <!-- Hot Flow Line (Top) -->
+                                <line x1="20" y1="45" x2="280" y2="45" stroke="#ef4444" stroke-width="3" />
+                                <!-- Cold Flow Line (Bottom) -->
+                                <line x1="20" y1="55" x2="280" y2="55" stroke="#3b82f6" stroke-width="3" />
+                                
+                                <!-- Arrows (Rightward) -->
+                                <polygon points="280,45 265,40 265,50" fill="#ef4444" />
+                                <polygon points="280,55 265,50 265,60" fill="#3b82f6" />
+                                
+                                <!-- Inlets -->
+                                <text x="10" y="30" font-family="Inter" font-size="12" fill="#ef4444" font-weight="bold">Th,in</text>
+                                <text x="10" y="80" font-family="Inter" font-size="12" fill="#3b82f6" font-weight="bold">Tc,in</text>
+                                
+                                <!-- Outlets -->
+                                <text x="270" y="30" font-family="Inter" font-size="12" fill="#ef4444">Th,out</text>
+                                <text x="270" y="80" font-family="Inter" font-size="12" fill="#3b82f6">Tc,out</text>
+                                <text x="150" y="95" font-family="Inter" font-size="10" fill="#6b7280" text-anchor="middle">Flow Length (L)</text>
+                            </svg>
+
+                            <!-- Counter Flow SVG -->
+                            <svg id="counterDiagram" class="absolute inset-0 w-full h-full" viewBox="0 0 300 100" style="display: none;">
+                                <!-- Tube Body (Gray) -->
+                                <rect x="20" y="40" width="260" height="20" rx="5" fill="#e5e7eb"/>
+                                <!-- Hot Flow Line (Top: L to R) -->
+                                <line x1="20" y1="45" x2="280" y2="45" stroke="#ef4444" stroke-width="3" />
+                                <!-- Cold Flow Line (Bottom: R to L) -->
+                                <line x1="280" y1="55" x2="20" y2="55" stroke="#3b82f6" stroke-width="3" />
+                                
+                                <!-- Arrows -->
+                                <polygon points="275,45 265,35 265,55" fill="#ef4444" /> <!-- Hot: Rightward -->
+                                <polygon points="25,55 35,45 35,65" fill="#3b82f6" />     <!-- Cold: Leftward -->
+                                
+                                <!-- Inlets -->
+                                <text x="10" y="30" font-family="Inter" font-size="12" fill="#ef4444" font-weight="bold">Th,in</text>
+                                <text x="270" y="80" font-family="Inter" font-size="12" fill="#3b82f6" font-weight="bold">Tc,in</text>
+                                
+                                <!-- Outlets -->
+                                <text x="270" y="30" font-family="Inter" font-size="12" fill="#ef4444">Th,out</text>
+                                <text x="10" y="80" font-family="Inter" font-size="12" fill="#3b82f6">Tc,out</text>
+                                <text x="150" y="95" font-family="Inter" font-size="10" fill="#6b7280" text-anchor="middle">Flow Length (L)</text>
+                            </svg>
+                        </div>
+                    </div>
+
+                    <div class="mb-4">
+                        <label for="flowType" class="block text-sm font-medium text-gray-700 mb-1">Flow Configuration:</label>
+                        <select id="flowType" class="w-full p-3 border border-gray-300 rounded-lg focus:ring-primary focus:border-primary transition duration-150 shadow-sm">
+                            <option value="counter" selected>Counter Flow</option>
+                            <option value="parallel">Parallel Flow</option>
+                        </select>
+                    </div>
+
+                    <h3 class="text-md font-medium text-gray-600 mt-6 mb-2 border-b pb-1">Geometry (Pipe Dimensions)</h3>
+                    <div class="grid grid-cols-2 gap-4 mb-4">
+                        <div>
+                            <label for="outerRadius" class="block text-xs font-medium text-gray-700 mb-1">Outer Tube Radius (m):</label>
+                            <input type="number" id="outerRadius" value="0.03" step="0.01" min="0.001" class="w-full p-2 border border-gray-300 rounded-lg shadow-sm text-sm">
+                        </div>
+                        <div>
+                            <label for="innerRadius" class="block text-xs font-medium text-gray-700 mb-1">Inner Tube Radius (m):</label>
+                            <input type="number" id="innerRadius" value="0.02" step="0.01" min="0.001" class="w-full p-2 border border-gray-300 rounded-lg shadow-sm text-sm">
+                        </div>
+                    </div>
+                    <div class="mb-4">
+                        <label for="pipeLength" class="block text-xs font-medium text-gray-700 mb-1">Total Pipe Length (m):</label>
+                        <input type="number" id="pipeLength" value="10" step="1" min="1" class="w-full p-2 border border-gray-300 rounded-lg shadow-sm text-sm">
+                    </div>
+                    <div class="mb-4">
+                        <label for="uValue" class="block text-xs font-medium text-gray-700 mb-1">Calculated U (W/m²K): <span class="font-bold text-primary" id="calculatedUDisplay">--</span></label>
+                            <!-- This input is now read-only and will be updated by the calculation -->
+                            <input type="number" id="uValue" value="1000" disabled class="w-full p-2 border border-gray-300 bg-gray-100 rounded-lg shadow-sm text-sm">
+                            <p class="text-xs text-gray-500 mt-1">U is now calculated based on flow conditions.</p>
+                    </div>
+
+                    <h3 class="text-md font-medium text-gray-600 mt-6 mb-2 border-b pb-1">Fluid Properties & Flow Rates</h3>
+                    <div class="grid grid-cols-2 gap-4 mb-4">
+                        <div>
+                            <label for="waterFlow" class="block text-xs font-medium text-gray-700 mb-1">Hot Water Flowrate (kg/s):</label>
+                            <input type="number" id="waterFlow" value="1.0" step="0.1" min="0.01" class="w-full p-2 border border-gray-300 rounded-lg shadow-sm text-sm">
+                        </div>
+                        <div>
+                            <label for="milkFlow" class="block text-xs font-medium text-gray-700 mb-1">Cold Milk Flowrate (kg/s):</label>
+                            <input type="number" id="milkFlow" value="0.5" step="0.1" min="0.01" class="w-full p-2 border border-gray-300 rounded-lg shadow-sm text-sm">
+                        </div>
+                    </div>
+
+                    <h3 class="text-md font-medium text-gray-600 mt-6 mb-2 border-b pb-1">Inlet Temperatures</h3>
+                    <div class="grid grid-cols-2 gap-4 mb-6">
+                        <div>
+                            <label for="tHotIn" class="block text-xs font-medium text-gray-700 mb-1">Hot water (°C):</label>
+                            <input type="number" id="tHotIn" value="90" step="1" class="w-full p-2 border border-gray-300 rounded-lg shadow-sm text-sm">
+                        </div>
+                        <div>
+                            <label for="tColdIn" class="block text-xs font-medium text-gray-700 mb-1">Cold milk (°C):</label>
+                            <input type="number" id="tColdIn" value="4" step="1" class="w-full p-2 border border-gray-300 rounded-lg shadow-sm text-sm">
+                        </div>
+                    </div>
+
+                    <div class="flex space-x-4">
+                        <button onclick="runExperiment()" id="simulateButton" class="flex-grow bg-secondary text-white p-3 rounded-lg font-bold hover:bg-emerald-600 transition duration-150 shadow-md">
+                            Start Simulation
+                        </button>
+                        <button onclick="exportJournalData()" class="bg-gray-200 text-gray-700 p-3 rounded-lg font-bold hover:bg-gray-300 transition duration-150 shadow-md">
+                            Export Data
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 4. MyJournal Section (MOVED to the left column) -->
+                <div class="card bg-white p-6 rounded-xl mt-8">
+                    <h2 class="text-xl font-semibold text-gray-700 mb-4 flex justify-between items-center">
+                        4. My Journal (Recorded Trials)
+                        <button onclick="clearJournal()" class="text-red-500 hover:text-red-700 text-sm font-normal">Clear</button>
+                    </h2>
+                    <div class="overflow-x-auto">
+                        <table id="journalTable" class="min-w-full divide-y divide-gray-200">
+                            <thead class="bg-gray-50">
+                                <tr>
+                                    <th class="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Flow</th>
+                                    <th class="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Milk $\dot{m}_c$ (kg/s)</th>
+                                    <th class="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Water $\dot{m}_h$ (kg/s)</th>
+                                    <th class="px-3 py-2 text-left text-xs font-medium text-red-500 uppercase tracking-wider">Water $T_{h,out}$ (°C)</th>
+                                    <th class="px-3 py-2 text-left text-xs font-medium text-blue-500 uppercase tracking-wider">Milk $T_{c,out}$ (°C)</th>
+                                </tr>
+                            </thead>
+                            <tbody id="journalBody" class="bg-white divide-y divide-gray-200 text-sm">
+                                <!-- Journal entries go here -->
+                            </tbody>
+                        </table>
+                        <p id="journalEmpty" class="text-center text-gray-500 p-4">Run a trial to record data!</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- RIGHT COLUMN: Results and Visualization -->
+            <div class="lg:col-span-1">
+                
+                <!-- 2. Outlet Temperatures -->
+                <div class="card bg-white p-6 rounded-xl mb-8">
+                    <h2 class="text-xl font-semibold text-gray-700 mb-4">2. Simulation Results</h2>
+                    <div class="grid grid-cols-2 gap-4 text-center">
+                        <div class="p-4 bg-red-50 rounded-lg border border-red-200">
+                            <p class="text-xs text-gray-500 font-medium">Hot Water Outlet (T<sub>h,out</sub>)</p>
+                            <p id="tHotOut" class="text-4xl font-extrabold text-red-700 mt-1">--</p>
+                            <p class="text-lg text-gray-600">°C</p>
+                        </div>
+                        <div class="p-4 bg-blue-50 rounded-lg border border-blue-200">
+                            <p class="text-xs text-gray-500 font-medium">Milk Outlet (T<sub>c,out</sub>)</p>
+                            <p id="tColdOut" class="text-4xl font-extrabold text-blue-700 mt-1">--</p>
+                            <p class="text-lg text-gray-600">°C</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 3. Temperature Profile Graph -->
+                <div class="card bg-white p-6 rounded-xl mb-8">
+                    <h2 class="text-xl font-semibold text-gray-700 mb-4">3. Temperature Profile along Pipe Length</h2>
+                    <div class="relative h-96">
+                        <canvas id="temperatureChart"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- CONSTANTS ---
+        const Cph = 4.186 * 1000; // Hot fluid specific heat (J/kg°C) - Water (from PDF)
+        const Cpc = 4.005 * 1000; // Cold fluid specific heat (J/kg°C) - Milk (from PDF)
+        const K_WALL = 15; // Thermal conductivity of pipe wall (W/mK) - Assuming Stainless Steel
+
+        let journalData = [];
+        let temperatureChart; // Variable to hold the Chart.js instance
+
+        // --- FLUID PROPERTIES (APPROXIMATIONS) ---
+
+        /**
+         * Returns estimated fluid properties (rho, mu, k, Cp) at a given temperature (T_C).
+         */
+        function getFluidProperties(fluidType, T_C) {
+            if (fluidType === 'water') {
+                // Approximations for water (Hot Fluid)
+                const T_K = T_C + 273.15;
+                const T_ref = 293.15; // 20 C in Kelvin
+
+                // Simplified Viscosity (mu in Pa*s) - rough fit based on water data
+                let mu = 0.001; // Approx value at 20 C
+                if (T_C >= 0 && T_C <= 100) {
+                    // Exponential fit for viscosity (common for liquids)
+                    mu = 2.414e-5 * Math.pow(10, 247.8 / (T_K - 140));
+                }
+                
+                // Thermal Conductivity (k in W/mK) - linear fit
+                let k = 0.556 + 0.0019 * T_C;
+
+                return {
+                    rho: 1000, // Density (kg/m3) - constant for simplicity
+                    mu: mu, // Dynamic Viscosity (Pa*s)
+                    k: k, // Thermal Conductivity (W/mK)
+                    Cp: Cph // Specific Heat (J/kgC)
+                };
+            } else { // 'milk' (Cold Fluid)
+                // Approximations for milk (Cold Fluid) - generally slightly higher viscosity/density than water
+                // We use constants as properties are less sensitive to temperature for milk in this range
+                return {
+                    rho: 1030, // Density (kg/m3)
+                    mu: 0.002, // Dynamic Viscosity (Pa*s) - slightly higher than water
+                    k: 0.58, // Thermal Conductivity (W/mK) - slightly lower than water
+                    Cp: Cpc // Specific Heat (J/kgC)
+                };
+            }
+        }
+
+        // --- CONVECTION HEAT TRANSFER COEFFICIENT (h) CALCULATION ---
+
+        /**
+         * Calculates the convection heat transfer coefficient (h) using the Gnielinski correlation.
+         */
+        function calculate_h(fluidType, m_dot, Ri, Ro, Th_in, Tc_in, L) {
+            const T_avg = (Th_in + Tc_in) / 2;
+            const props = getFluidProperties(fluidType, T_avg);
+            const { rho, mu, k, Cp } = props;
+
+            let D_h, A_c; // Hydraulic Diameter and Cross-sectional Area
+            const D_i = 2 * Ri;
+            const D_o = 2 * Ro;
+
+            if (fluidType === 'milk') { // Inner Tube Flow
+                D_h = D_i;
+                A_c = Math.PI * Ri * Ri;
+            } else { // Water/Annular Flow
+                D_h = D_o - D_i; // D_h = 2*(Ro - Ri)
+                A_c = Math.PI * (Ro * Ro - Ri * Ri);
+            }
+
+            // 1. Calculate Velocity (V)
+            const V = m_dot / (rho * A_c);
+
+            // 2. Calculate Reynolds Number (Re)
+            const Re = (rho * V * D_h) / mu;
+
+            // 3. Calculate Prandtl Number (Pr)
+            const Pr = (Cp * mu) / k;
+
+            let Nu; // Nusselt Number
+
+            if (Re < 2300) {
+                // Laminar Flow: Use constant Nu value for fully developed flow
+                Nu = (fluidType === 'milk') ? 3.66 : 5.0; // Inner: Nu=3.66 (Const T_wall), Annulus: Nu approx 5
+                
+            } else if (Re >= 10000) {
+                 // Highly Turbulent: Gnielinski correlation (approximates Petukhov for smooth pipes)
+                
+                // Friction factor (f) for smooth pipes: f = (0.79 ln(Re) - 1.64)^(-2)
+                const f = Math.pow(0.79 * Math.log(Re) - 1.64, -2);
+                
+                // Gnielinski Correlation
+                Nu = (f / 8) * (Re - 1000) * Pr / (1 + 12.7 * Math.pow(f / 8, 0.5) * (Math.pow(Pr, 2/3) - 1));
+
+            } else {
+                 // Transition region (2300 < Re < 10000) - Use a conservative assumption or Gnielinski
+                 // We will use Gnielinski for Re > 2300 for simplicity and continuity.
+                const f = Math.pow(0.79 * Math.log(Re) - 1.64, -2);
+                Nu = (f / 8) * (Re - 1000) * Pr / (1 + 12.7 * Math.pow(f / 8, 0.5) * (Math.pow(Pr, 2/3) - 1));
+            }
+
+            // 4. Calculate Convection Coefficient (h)
+            let h = (Nu * k) / D_h;
+
+            // Simple check to ensure h is reasonable (e.g., h > 100 W/m2K for water)
+            h = Math.max(h, 50);
+
+            // Return the calculated coefficient and the Re number for display
+            return { h: h, Re: Re };
+        }
+
+
+        // --- OVERALL HEAT TRANSFER COEFFICIENT (U) CALCULATION ---
+
+        function calculateOverallHeatTransferCoefficient(mh, mc, Ri, Ro, Th_in, Tc_in) {
+            
+            // 1. Calculate individual h values
+            const h_i_results = calculate_h('milk', mc, Ri, Ro, Th_in, Tc_in, L);
+            const h_o_results = calculate_h('water', mh, Ri, Ro, Th_in, Tc_in, L);
+
+            const h_i = h_i_results.h; // Inner coefficient (Milk side)
+            const h_o = h_o_results.h; // Outer coefficient (Water side)
+            
+            // 2. Calculate Thermal Resistances
+            
+            // Convection Resistance (Inner, based on inner area Ai)
+            const R_conv_i = 1 / h_i; 
+
+            // Convection Resistance (Outer, converted to inner area Ai)
+            const R_conv_o_prime = (Ri / Ro) * (1 / h_o);
+            
+            // Wall Conduction Resistance (converted to inner area Ai)
+            // R_wall_prime = (Ri / k_wall) * ln(Ro/Ri)
+            const R_wall_prime = (Ri / K_WALL) * Math.log(Ro / Ri);
+
+            // 3. Calculate Overall Resistance (R_total) based on inner area A_i
+            const R_total_prime = R_conv_i + R_wall_prime + R_conv_o_prime;
+
+            // 4. Calculate Overall Heat Transfer Coefficient (U_i) based on inner area A_i
+            const U_i = 1 / R_total_prime;
+
+            return {
+                U: U_i, 
+                hi: h_i, 
+                ho: h_o, 
+                Re_i: h_i_results.Re, 
+                Re_o: h_o_results.Re
+            };
+        }
+
+        // --- CORE CALCULATIONS (Effectiveness-NTU Method) ---
+
+        /**
+         * Calculates the Effectiveness (epsilon) for a double-pipe heat exchanger.
+         */
+        function calculateEffectiveness(NTU, Cr, flowType) {
+            if (flowType === 'parallel') {
+                return (1 - Math.exp(-NTU * (1 + Cr))) / (1 + Cr);
+            } else { // Counter-flow
+                if (Cr === 1) {
+                    return NTU / (1 + NTU);
+                } else {
+                    return (1 - Math.exp(-NTU * (1 - Cr))) / (1 - Cr * Math.exp(-NTU * (1 - Cr)));
+                }
+            }
+        }
+
+        /**
+         * Calculates the outlet temperatures and returns the full profile data.
+         */
+        function calculateSimulation(Th_in, Tc_in, mh, mc, U, L, Ri, flowType) {
+            const A_inner = 2 * Math.PI * Ri * L; // m²
+
+            const Cc = mc * Cpc; // J/s°C
+            const Ch = mh * Cph; // J/s°C
+
+            const Cmin = Math.min(Cc, Ch);
+            const Cmax = Math.max(Cc, Ch);
+            const Cr = Cmin / Cmax;
+
+            // NTU for the full length L
+            const NTU = (U * A_inner) / Cmin;
+
+            // Effectiveness for the full length L
+            const epsilon = calculateEffectiveness(NTU, Cr, flowType);
+
+            // Maximum possible heat transfer
+            const Q_max = Cmin * (Th_in - Tc_in);
+            // Actual heat transfer
+            const Q = epsilon * Q_max; // W (or J/s)
+
+            // Outlet Temperatures (Overall Energy Balance)
+            const Th_out = Th_in - (Q / Ch);
+            const Tc_out = Tc_in + (Q / Cc);
+
+            // --- Calculate Temperature Profile ---
+            const dataPoints = 20;
+            const stepLength = L / (dataPoints - 1);
+            let profile = { length: [], Th: [], Tc: [] };
+
+            for (let i = 0; i < dataPoints; i++) {
+                const x = i * stepLength;
+                profile.length.push(x.toFixed(2));
+
+                const A_x = 2 * Math.PI * Ri * x; // Area up to length x
+                const NTU_x = (U * A_x) / Cmin;
+                const epsilon_x = calculateEffectiveness(NTU_x, Cr, flowType);
+
+                // Heat transferred in the section [0, x] (from hot inlet side)
+                const Q_x = epsilon_x * Q_max;
+                
+                let Th_x, Tc_x;
+
+                if (flowType === 'parallel') {
+                    // Parallel flow (Hot: 0->L, Cold: 0->L)
+                    Th_x = Th_in - (Q_x / Ch);
+                    Tc_x = Tc_in + (Q_x / Cc);
+                } else { 
+                    // Counter flow (Hot: 0->L, Cold: L->0)
+                    const Q_x_to_L = Q - Q_x; // Heat transferred in the remaining section [x, L]
+
+                    // Th(x) starts at Th_in (at x=0) and decreases along x.
+                    // Th(x) = Th_out + (Heat transferred in [x, L]) / Ch
+                    Th_x = Th_out + (Q_x_to_L / Ch);
+
+                    // Tc(x) starts at Tc_in (at x=L) and increases along x.
+                    // Tc(x) = Tc_in + (Heat transferred in [x, L]) / Cc
+                    Tc_x = Tc_in + (Q_x_to_L / Cc);
+                }
+
+                // Ensure physical limits are respected at all points
+                Th_x = Math.max(Th_x, Tc_in); 
+                Tc_x = Math.min(Tc_x, Th_in);
+
+                profile.Th.push(Th_x);
+                profile.Tc.push(Tc_x);
+            }
+
+            return { Th_out, Tc_out, profile, Q, NTU, Cr };
+        }
+
+        // --- CHARTING FUNCTION ---
+        function drawTemperatureProfile(data, L, flowType) {
+            const ctx = document.getElementById('temperatureChart').getContext('2d');
+            const Th_in = parseFloat(document.getElementById('tHotIn').value);
+            const Tc_in = parseFloat(document.getElementById('tColdIn').value);
+
+            // Destroy existing chart if it exists
+            if (temperatureChart) {
+                temperatureChart.destroy();
+            }
+
+            // For counter flow, the cold fluid outlet is at x=0
+            const coldOutTemp = flowType === 'counter' ? data.Tc[0] : data.Tc[data.Tc.length - 1];
+            
+            const hotLabel = `Hot Water (${data.Th[data.Th.length - 1].toFixed(1)}°C)`;
+            const coldLabel = `Milk (${coldOutTemp.toFixed(1)}°C)`; // Label shows the final outlet temp
+
+            temperatureChart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: data.length, // Pipe length (x-axis)
+                    datasets: [
+                        {
+                            label: hotLabel,
+                            data: data.Th,
+                            borderColor: 'rgb(239, 68, 68)', // Tailwind red-500
+                            backgroundColor: 'rgba(239, 68, 68, 0.1)',
+                            borderWidth: 3,
+                            tension: 0.1,
+                            pointRadius: 3,
+                        },
+                        {
+                            label: coldLabel,
+                            data: data.Tc,
+                            borderColor: 'rgb(59, 130, 246)', // Tailwind blue-500
+                            backgroundColor: 'rgba(59, 130, 246, 0.1)',
+                            borderWidth: 3,
+                            tension: 0.1,
+                            pointRadius: 3,
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        x: {
+                            type: 'linear',
+                            title: {
+                                display: true,
+                                // Updated description for clarity on cold fluid inlet/outlet
+                                text: `Pipe Length (x) (m). Hot Fluid Inlet at x=0. Cold Fluid Inlet at x=${L} m.`,
+                                font: { weight: 'bold' }
+                            },
+                            min: 0,
+                            max: L,
+                        },
+                        y: {
+                            title: {
+                                display: true,
+                                text: 'Temperature (°C)',
+                                font: { weight: 'bold' }
+                            },
+                            min: Math.min(Tc_in, data.Th[data.Th.length - 1]) - 5,
+                            max: Math.max(Th_in, data.Tc[data.Tc.length - 1]) + 5,
+                        }
+                    },
+                    plugins: {
+                        legend: {
+                            position: 'top',
+                        },
+                        title: {
+                            display: true,
+                            text: `Temperature Profile (${flowType === 'counter' ? 'Counter' : 'Parallel'} Flow)`,
+                            font: { size: 16, weight: 'bold' }
+                        }
+                    }
+                }
+            });
+        }
+
+        /**
+         * Toggles the visibility of the Parallel and Counter flow SVG diagrams.
+         */
+        function updateFlowDiagram() {
+            const flowType = document.getElementById('flowType').value;
+            const parallel = document.getElementById('parallelDiagram');
+            const counter = document.getElementById('counterDiagram');
+
+            if (flowType === 'parallel') {
+                parallel.style.display = 'block';
+                counter.style.display = 'none';
+            } else { // 'counter'
+                parallel.style.display = 'none';
+                counter.style.display = 'block';
+            }
+        }
+
+
+        // --- INPUT VALIDATION AND RUN FUNCTION ---
+        function runExperiment() {
+            // Get inputs
+            const flowType = document.getElementById('flowType').value;
+            const mh = parseFloat(document.getElementById('waterFlow').value);
+            const mc = parseFloat(document.getElementById('milkFlow').value);
+            const Ri = parseFloat(document.getElementById('innerRadius').value);
+            const Ro = parseFloat(document.getElementById('outerRadius').value);
+            const L = parseFloat(document.getElementById('pipeLength').value);
+            const Th_in = parseFloat(document.getElementById('tHotIn').value);
+            const Tc_in = parseFloat(document.getElementById('tColdIn').value);
+
+            // Validation
+            if (isNaN(mh) || isNaN(mc) || isNaN(Ri) || isNaN(Ro) || isNaN(L) || isNaN(Th_in) || isNaN(Tc_in)) {
+                showMessage("All input fields must be valid numbers.", 'bg-red-500');
+                return;
+            }
+            if (mh <= 0 || mc <= 0 || Ri <= 0 || L <= 0) {
+                showMessage("Flow rates, radii, and length must be greater than zero.", 'bg-red-500');
+                return;
+            }
+            if (Ro <= Ri) {
+                showMessage("Outer radius must be greater than inner radius for the annular space.", 'bg-red-500');
+                return;
+            }
+            if (Th_in <= Tc_in) {
+                showMessage("Hot fluid inlet temperature must be greater than cold fluid inlet temperature.", 'bg-red-500');
+                return;
+            }
+
+            // 1. Calculate U based on fluid properties and flow rates
+            const u_calc_results = calculateOverallHeatTransferCoefficient(mh, mc, Ri, Ro, Th_in, Tc_in);
+            const U_calculated = u_calc_results.U;
+
+            // Update U display (Input field and read-only text)
+            document.getElementById('uValue').value = U_calculated.toFixed(2);
+            document.getElementById('calculatedUDisplay').textContent = U_calculated.toFixed(2);
+
+            // 2. Perform simulation with the calculated U
+            const results = calculateSimulation(Th_in, Tc_in, mh, mc, U_calculated, L, Ri, flowType);
+
+            // 3. Update display
+            document.getElementById('tHotOut').textContent = results.Th_out.toFixed(2);
+            document.getElementById('tColdOut').textContent = results.Tc_out.toFixed(2);
+            
+            // 4. Record in journal
+            const newTrial = {
+                flowType: flowType === 'parallel' ? 'Parallel' : 'Counter',
+                mc: mc.toFixed(2),
+                mh: mh.toFixed(2),
+                Th_out: results.Th_out.toFixed(2),
+                Tc_out: results.Tc_out.toFixed(2),
+                Q_kW: (results.Q / 1000).toFixed(2),
+                NTU: results.NTU.toFixed(2),
+                Cr: results.Cr.toFixed(2),
+                L: L, Ri: Ri, Ro: Ro, U: U_calculated.toFixed(2), Th_in: Th_in, Tc_in: Tc_in,
+                h_i: u_calc_results.hi.toFixed(2),
+                h_o: u_calc_results.ho.toFixed(2),
+                Re_i: u_calc_results.Re_i.toFixed(0),
+                Re_o: u_calc_results.Re_o.toFixed(0),
+                profile: results.profile 
+            };
+
+            journalData.push(newTrial);
+            renderJournal();
+
+            // 5. Draw graph
+            drawTemperatureProfile(results.profile, L, flowType);
+
+            showMessage(`Simulation Complete! U = ${U_calculated.toFixed(2)} W/m²K. Milk heated to ${newTrial.Tc_out}°C.`, 'bg-secondary');
+        }
+
+        // --- JOURNAL & EXPORT FUNCTIONS ---
+        function renderJournal() {
+            const body = document.getElementById('journalBody');
+            const emptyMessage = document.getElementById('journalEmpty');
+            body.innerHTML = '';
+
+            if (journalData.length === 0) {
+                emptyMessage.classList.remove('hidden');
+                return;
+            }
+            emptyMessage.classList.add('hidden');
+
+            journalData.forEach(trial => {
+                const row = body.insertRow();
+                row.className = 'hover:bg-gray-50';
+                row.innerHTML = `
+                    <td class="px-3 py-2 whitespace-nowrap capitalize">${trial.flowType}</td>
+                    <td class="px-3 py-2 whitespace-nowrap">${trial.mc}</td>
+                    <td class="px-3 py-2 whitespace-nowrap">${trial.mh}</td>
+                    <td class="px-3 py-2 whitespace-nowrap text-red-700 font-medium">${trial.Th_out}</td>
+                    <td class="px-3 py-2 whitespace-nowrap text-blue-700 font-medium">${trial.Tc_out}</td>
+                `;
+            });
+        }
+
+        function exportJournalData() {
+            if (journalData.length === 0) {
+                showMessage("The journal is empty. Run a simulation first!", 'bg-red-500');
+                return;
+            }
+            
+            // New Header format repeating simulation parameters for every profile point
+            let header = [
+                "Trial", "Flow Type", "L_total (m)", "Ri (m)", "Ro (m)", "U_calc (W/m2K)", 
+                "Re_inner (Milk)", "Re_outer (Water)", "hi (W/m2K)", "ho (W/m2K)", 
+                "Hot Mass Flow (kg/s)", "Cold Mass Flow (kg/s)", 
+                "Th_in (°C)", "Tc_in (°C)", 
+                "Th_out (Calculated) (°C)", "Tc_out (Calculated) (°C)", 
+                "Q_Transferred (kW)", "NTU", "Cr",
+                // Profile data columns
+                "x_Length_Point (m)", 
+                "Th_profile (°C)", 
+                "Tc_profile (°C)"
+            ];
+            
+            // Use flatMap to generate 20 rows for each trial
+            const rows = journalData.flatMap((d, index) => {
+                return d.profile.length.map((length_x, i) => {
+                    // Fixed parameters (repeated for every point)
+                    const baseData = [
+                        index + 1, d.flowType, d.L, d.Ri, d.Ro, d.U, 
+                        d.Re_i, d.Re_o, d.h_i, d.h_o,
+                        d.mh, d.mc, 
+                        d.Th_in, d.Tc_in, 
+                        d.Th_out, d.Tc_out, 
+                        d.Q_kW, d.NTU, d.Cr
+                    ];
+
+                    // Profile point data
+                    const profileData = [
+                        length_x, // x_Length_Point (m) - already string/2 decimal
+                        d.profile.Th[i].toFixed(2), // Th_profile (°C)
+                        d.profile.Tc[i].toFixed(2)  // Tc_profile (°C)
+                    ];
+                    
+                    return baseData.concat(profileData);
+                });
+            });
+
+            let csvContent = header.join(",") + "\n";
+            rows.forEach(row => {
+                csvContent += row.join(",") + "\n";
+            });
+
+            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            const link = document.createElement("a");
+            const url = URL.createObjectURL(blob);
+            link.setAttribute("href", url);
+            link.setAttribute("download", "HeatExchanger_Profile_Data.csv");
+            link.style.visibility = 'hidden';
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            showMessage("Data exported in long format to HeatExchanger_Profile_Data.csv!", 'bg-secondary');
+        }
+
+        function clearJournal() {
+            journalData = [];
+            renderJournal();
+            showMessage("Journal cleared!", 'bg-primary');
+        }
+
+        // --- CUSTOM MESSAGE BOX (replacing alert) ---
+        function showMessage(message, className) {
+            let msgBox = document.getElementById('messageBox');
+            if (!msgBox) {
+                msgBox = document.createElement('div');
+                msgBox.id = 'messageBox';
+                msgBox.className = 'fixed top-4 right-4 z-50 p-4 rounded-lg shadow-xl text-white transition-opacity duration-300';
+                document.body.appendChild(msgBox);
+            }
+            msgBox.className = `fixed top-4 right-4 z-50 p-4 rounded-lg shadow-xl text-white transition-opacity duration-300 ${className}`;
+            msgBox.textContent = message;
+            msgBox.style.opacity = '1';
+
+            clearTimeout(msgBox.timer);
+            msgBox.timer = setTimeout(() => {
+                msgBox.style.opacity = '0';
+            }, 4000);
+        }
+
+        // --- INITIALIZATION ---
+        window.onload = () => {
+            renderJournal(); // Initialize journal view
+            
+            // Draw an initial, empty chart
+            const initialData = { length: [0, 10], Th: [90, 90], Tc: [4, 4] };
+            drawTemperatureProfile(initialData, 10, 'counter');
+
+            // Initialize flow diagram
+            updateFlowDiagram();
+            document.getElementById('flowType').addEventListener('change', updateFlowDiagram);
+        };
+    </script>
+</body>
+</html>
